@@ -1,0 +1,4 @@
+gametrack.db
+__pycache__/
+.env
+.venv/
