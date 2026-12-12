@@ -37,8 +37,23 @@ let lib=load('gt-lib',[]),stats={},user=null,filter='all',hits=[],cfgId=null,gIn
 const say=t=>{$('msg').textContent=t||''};
 const avgText=g=>g&&g.cnt?`★ ${String(g.avg).replace('.',',')} (${g.cnt}×)`:'zatím bez hodnocení';
 
+const VARS=['--bg','--bgc','--text','--muted','--card','--line','--acc','--onacc'];
+function hexLum(h){const n=parseInt(h.slice(1),16),f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(n>>16&255)+.7152*f(n>>8&255)+.0722*f(n&255)}
+function customVars(){
+ const col=S.color||'#3a7bd5',img=S.img?load('gt-bgimg',null):null;
+ if(img)return {'--bg':`linear-gradient(rgba(8,10,24,.55),rgba(8,10,24,.55)),url("${img}")`,'--bgc':'#10121f','--text':'#fff','--muted':'rgba(255,255,255,.78)','--card':'rgba(14,16,32,.62)','--line':'rgba(255,255,255,.22)','--acc':`color-mix(in srgb,${col},white 45%)`,'--onacc':'#111'};
+ const light=hexLum(col)>.45;
+ return light
+  ?{'--bg':`linear-gradient(160deg,color-mix(in srgb,${col},white 35%),${col})`,'--bgc':col,'--text':'#1b1d2a','--muted':'#4a4f63','--card':'rgba(255,255,255,.72)','--line':'rgba(0,0,0,.14)','--acc':`color-mix(in srgb,${col},black 55%)`,'--onacc':'#fff'}
+  :{'--bg':`linear-gradient(160deg,${col},color-mix(in srgb,${col},black 45%))`,'--bgc':col,'--text':'#f4f6ff','--muted':'rgba(255,255,255,.72)','--card':'rgba(255,255,255,.11)','--line':'rgba(255,255,255,.22)','--acc':`color-mix(in srgb,${col},white 55%)`,'--onacc':'#111'}}
 function applySettings(){
- document.documentElement.dataset.bg=S.bg;
+ const r=document.documentElement;r.dataset.bg=S.bg;
+ const cv=S.bg==='vlastni'?customVars():null;
+ VARS.forEach(k=>cv?r.style.setProperty(k,cv[k]):r.style.removeProperty(k));
+ if(S.color)$('cColor').value=S.color;
+ $('cColor').parentElement.classList.toggle('on',S.bg==='vlastni'&&!S.img);
+ $('cImg').parentElement.classList.toggle('on',S.bg==='vlastni'&&!!S.img);
+ $('cImgDel').hidden=!S.img;
  document.querySelectorAll('.sw').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===S.bg));
  $('oProg').checked=S.prog;$('oRate').checked=S.rate;$('oNote').checked=S.note;
  save('gt-settings',S)}
@@ -108,6 +123,18 @@ document.addEventListener('click',e=>{
  if(d.a==='new')newGame();
  if(d.a==='del'){lib=lib.filter(x=>x.id!=d.id);persist();render()}
  if(d.a==='star')rate(+d.gid,+d.v)});
+$('cColor').addEventListener('input',e=>{S.color=e.target.value;S.bg='vlastni';S.img=false;applySettings()});
+$('cImg').addEventListener('change',e=>{
+ const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+ if(!f.type.startsWith('image/'))return say('Tohle není obrázek.');
+ const im=new Image(),u=URL.createObjectURL(f);
+ im.onload=()=>{const k=Math.min(1,1920/Math.max(im.width,im.height)),cv=document.createElement('canvas');
+  cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);
+  let d=cv.toDataURL('image/jpeg',.82);if(d.length>3e6)d=cv.toDataURL('image/jpeg',.6);
+  try{localStorage.setItem('gt-bgimg',JSON.stringify(d))}catch(err){return say('Obrázek je moc velký, zkus menší.')}
+  S.img=true;S.bg='vlastni';applySettings();say('Pozadí nastaveno.')};
+ im.onerror=()=>{URL.revokeObjectURL(u);say('Obrázek se nepodařilo načíst.')};im.src=u});
+$('cImgDel').addEventListener('click',()=>{try{localStorage.removeItem('gt-bgimg')}catch(e){}S.img=false;applySettings()});
 $('q').addEventListener('input',()=>{clearTimeout(searchT);searchT=setTimeout(search,300)});
 ['oProg','oRate','oNote'].forEach(id=>$(id).addEventListener('change',()=>{S.prog=$('oProg').checked;S.rate=$('oRate').checked;S.note=$('oNote').checked;applySettings();render()}));
 document.addEventListener('input',e=>{const t=e.target,x=t.dataset.a&&find(t.dataset.id);
